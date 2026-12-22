@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""
+Refresca las estadísticas de la temporada en jugadores.json.
+
+Cada ficha lleva dos campos que dicen de dónde salen sus números:
+
+    stats_fuente : sidearm | espn | feb | acb | manual
+    stats_ref    : la referencia que necesita esa fuente
+
+Uso:
+    python3 update_stats.py            # muestra los cambios, NO escribe
+    python3 update_stats.py --escribir # aplica los cambios
+    python3 update_stats.py --solo "Dylan"   # filtra por nombre
+
+Después de escribir hay que ejecutar sync.py para que la web se entere.
+
+Las tres fuentes:
+
+  sidearm  Las universidades con Sidearm publican un PDF acumulado en S3.
+           La ref es "<clave-s3>/<carpeta>", p. ej. "unfospreys.com/wbball".
+           Ojo: algunas usan su subdominio heredado (wju.sidearmsports.com)
+           y Ohio State usa la carpeta "mbb" en vez de "mbball".
+           El PDF trae DOS tablas, la general y la de conferencia; solo vale
+           la primera, así que nos quedamos con la primera coincidencia.
+
+  espn     API pública. La ref es "<id>/<deporte>".
+
+  feb      Ficha del jugador. La ref es "<idEquipo>/<idJugador>".
+           Exige User-Agent de navegador o responde 403. Nos quedamos con
+           la fila de Liga Regular, no con las de Copa.
+
+  acb      Ficha de jugador de acb.com. La ref es el id.
+"""
+import json, re, subprocess, sys, tempfile, urllib.request
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+TEMPORADA   = "2026"   # año de inicio, el que usan los PDF de Sidearm
+ANIO_CIERRE = "2027"   # año de cierre, el que usa ESPN para 2026-27
+UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+
+
+def baja(url, binario=False):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read() if binario else r.read().decode("utf-8", "ignore")
+
+
+def apellido(nombre):
+    """Los rosters listan "Apellido, Nombre"; nos basta el último apellido."""
+    partes = nombre.replace(".", "").split()
+    return partes[-1] if partes else nombre
+
+
+# ---------------------------------------------------------------- sidearm
+
+def de_sidearm(ref, nombre):
+    clave, carpeta = ref.split("/")
+    url = (f"https://s3.us-east-2.amazonaws.com/sidearm.nextgen.sites/"
+           f"{clave}/stats/{carpeta}/{TEMPORADA}/pdf/cume.pdf")
+    pdf = baja(url, binario=True)
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
+        f.write(pdf)
+        tmp = f.name
+    texto = subprocess.run(["pdftotext", "-layout", tmp, "-"],
+                           capture_output=True, text=True).stdout
+    Path(tmp).unlink(missing_ok=True)
+
+    ape = apellido(nombre).lower()
+    for linea in texto.splitlines():
+        if ape not in linea.lower():
+            continue
+        t = linea.split()
+        # Estructura fija de Sidearm, contando DESDE EL FINAL porque el nombre
+        # ocupa un número variable de columnas:
+        #   ... OFF DEF TOT AVGreb PF DQ AST TO BLK STL PTS AVGpts
+        #        -12 -11 -10   -9  -8 -7  -6  -5  -4  -3  -2    -1
+        if len(t) < 14:
+            continue
+        gp = next((x for x in t if re.fullmatch(r"\d+-\d+", x)), None)
+        if not gp:
+            continue
+        try:
+            partidos = int(gp.split("-")[0])
+            pts  = float(t[-1])          # media de puntos, ya calculada
+            reb  = float(t[-9])          # media de rebotes, ya calculada
+            ast  = float(t[-6]) / partidos if partidos else None   # asistencias: total
+        except (ValueError, ZeroDivisionError):
+            continue
+        # La primera coincidencia es la tabla general; la segunda sería
+        # "Conference Games Only", que no queremos
+        return {"partidos": partidos, "pts": pts, "reb": reb, "ast": ast}
+    return None
+
+
+# ------------------------------------------------------------------- espn
+
+def de_espn(ref, nombre):
+    ident, deporte = ref.split("/")
+    url = (f"https://site.web.api.espn.com/apis/common/v3/sports/basketball/"
+           f"{deporte}/athletes/{ident}/stats")
+    datos = json.loads(baja(url))
+    # Ojo: los nombres de las columnas están en la CATEGORÍA, no en cada registro,
+    # y ESPN numera la temporada por su año de cierre (2026-27 es year 2027)
+    for cat in datos.get("categories", []):
+        if cat.get("name") != "averages":
+            continue
+        nombres = cat.get("names", [])
+        for st in cat.get("statistics", []):
+            if str(st.get("season", {}).get("year", "")) != ANIO_CIERRE:
+                continue
+            vals = dict(zip(nombres, st.get("stats", [])))
+            def num(clave):
+                v = vals.get(clave)
+                try: return float(v)
+                except (TypeError, ValueError): return None
+            pj = num("gamesPlayed")
+            if pj is None:
+                continue
+            return {"partidos": int(pj), "pts": num("avgPoints"),
+                    "reb": num("avgRebounds"), "ast": num("avgAssists")}
+    return None
+
+
+# -------------------------------------------------------------------- feb
+
+def de_feb(ref, nombre):
+    url = f"https://baloncestoenvivo.feb.es/jugador/{ref}"
+    html = baja(url)
+    filas = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
+    for fila in filas:
+        celdas = [re.sub(r"<[^>]+>", "", c).strip().replace("&nbsp;", "")
+                  for c in re.findall(r"<td[^>]*>(.*?)</td>", fila, re.S)]
+        if len(celdas) < 10:
+            continue
+        # PENDIENTE: falta fijar qué columna es cada cosa en la tabla de la FEB.
+        # La página responde bien (200 con User-Agent de navegador) y la tabla
+        # trae las columnas Part, MIN, PT, RT, AS, pero hay varias filas por
+        # jugador (Liga Regular, Copa) y hay que quedarse solo con la de liga.
+        # Mientras tanto estos diez se actualizan a mano.
+        return None
+    return None
+
+
+# ------------------------------------------------------------------ motor
+
+FUENTES = {"sidearm": de_sidearm, "espn": de_espn, "feb": de_feb}
+
+
+def main():
+    escribir = "--escribir" in sys.argv
+    solo = None
+    if "--solo" in sys.argv:
+        solo = sys.argv[sys.argv.index("--solo") + 1].lower()
+
+    data = json.loads((BASE / "jugadores.json").read_text(encoding="utf-8"))
+    cambios, fallos, saltados = [], [], 0
+
+    for p in data:
+        if solo and solo not in p["nombre"].lower():
+            continue
+        fuente, ref = p.get("stats_fuente", ""), p.get("stats_ref", "")
+        if fuente not in FUENTES or not ref:
+            saltados += 1
+            continue
+        try:
+            nuevo = FUENTES[fuente](ref, p["nombre"])
+        except Exception as e:
+            fallos.append((p["nombre"], f"{type(e).__name__}: {e}"))
+            continue
+        if not nuevo:
+            fallos.append((p["nombre"], "no se encontró su fila en la fuente"))
+            continue
+        nuevo.pop("_linea", None); nuevo.pop("_celdas", None)
+        for campo, valor in nuevo.items():
+            if valor is None:
+                continue
+            texto = str(int(valor)) if campo == "partidos" else f"{valor:.1f}"
+            if str(p.get(campo, "")) != texto:
+                cambios.append((p["nombre"], campo, p.get(campo, "—"), texto))
+                if escribir:
+                    p[campo] = texto
+
+    print(f"\n{'APLICADOS' if escribir else 'EN PRUEBA (no se ha escrito nada)'}\n")
+    if cambios:
+        for n, c, viejo, nuevo in cambios:
+            print(f"  {n:24} {c:9} {viejo:>7} -> {nuevo}")
+    else:
+        print("  Sin cambios: las cifras ya estaban al día.")
+    if fallos:
+        print(f"\n  No se pudieron leer ({len(fallos)}):")
+        for n, e in fallos:
+            print(f"    {n:24} {e}")
+    if saltados:
+        print(f"\n  Sin fuente configurada: {saltados}")
+
+    if escribir and cambios:
+        (BASE / "jugadores.json").write_text(
+            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"\njugadores.json actualizado. Ejecuta ahora:  python3 sync.py")
+
+
+if __name__ == "__main__":
+    main()
