@@ -45,7 +45,7 @@
   .stat{background:linear-gradient(155deg,var(--card2),var(--card));border:1px solid var(--border);border-radius:12px;padding:14px 20px;min-width:130px;flex:1 1 130px;box-shadow:0 2px 10px rgba(30,40,60,.06);}
   .stat .num{font-size:26px;font-weight:800;}
   .stat .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px;}
-  .controls{display:grid;grid-template-columns:repeat(4, 1fr) auto auto;gap:10px;padding:8px 32px 16px;align-items:center;}
+  .controls{display:grid;grid-template-columns:repeat(4, 1fr) auto auto auto;gap:10px;padding:8px 32px 16px;align-items:center;}
   .controls input{grid-column:1 / -1;}
   .controls input,.controls select{
     background:#fff;border:1px solid var(--border);color:var(--text);
@@ -86,6 +86,10 @@
   tbody tr{border-left:3px solid transparent;transition:background .15s;}
   tbody tr:hover{background:#f2f6fb;}
   .tablewrap{margin:0 32px 40px;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:auto;max-height:560px;box-shadow:0 2px 10px rgba(30,40,60,.06);}
+  #btnDestacados{background:#fff;border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:8px;
+    font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s;}
+  #btnDestacados:hover{border-color:#e0a800;color:#a87b00;}
+  #btnDestacados.activo{background:#fdf0d0;border-color:#e0a800;color:#8a6400;}
   .estrella{color:#e0a800;margin-left:5px;font-size:12.5px;line-height:1;}
   .lesion-chip{display:inline-flex;align-items:center;gap:4px;background:#fbe4e4;color:#d63b3b;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:6px;vertical-align:middle;}
   td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;}
@@ -189,6 +193,7 @@
   <select id="filterGenero"><option value="">Todos los géneros</option></select>
   <select id="filterPais"><option value="">Todos los países</option></select>
   <select id="filterDivision"><option value="">Todas las divisiones</option></select>
+  <button id="btnDestacados" title="Solo quienes superan los 15 puntos por partido">★ Destacados</button>
   <button id="exportCsv" title="Descargar los datos filtrados en CSV" style="background:#fff;color:var(--text);border:1px solid var(--border);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text)'">CSV</button>
   <button id="exportPdf" title="Exportar tabla filtrada a PDF" style="background:#d63b3b;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s;" onmouseover="this.style.background='#b52e2e'" onmouseout="this.style.background='#d63b3b'">⬇ Exportar PDF</button>
 </div>
@@ -250,6 +255,7 @@ function divisionesMinoritarias(){
 
 const UMBRAL_ESTRELLA = 15;   // más de 15 puntos por partido, en cualquier división
 const esDestacado = d => parseFloat(d.pts) > UMBRAL_ESTRELLA;
+let soloDestacados = false;
 
 const CAMPOS_NUM = ["pts","reb","ast","partidos","edad"];
 
@@ -380,6 +386,9 @@ function pasaFiltros(d, ignorar){
     if(fd === OTRAS){ if(!divisionesMinoritarias().has(div)) return false; }
     else if(d.division !== fd) return false;
   }
+  // No se excluye con "ignorar": no es un desplegable, así que acota a los demás
+  // pero ninguno lo acota a él
+  if(soloDestacados && !esDestacado(d)) return false;
   if(q){
     const hay = `${d.nombre} ${d.institucion} ${d.origen} ${d.club_arg} ${d.posicion} ${d.pais}`.toLowerCase();
     if(!hay.includes(q)) return false;
@@ -576,6 +585,11 @@ document.getElementById("filterTier").addEventListener("change", render);
 document.getElementById("filterGenero").addEventListener("change", render);
 document.getElementById("filterDivision").addEventListener("change", render);
 document.getElementById("filterPais").addEventListener("change", render);
+document.getElementById("btnDestacados").addEventListener("click", () => {
+  soloDestacados = !soloDestacados;
+  document.getElementById("btnDestacados").classList.toggle("activo", soloDestacados);
+  render();
+});
 document.querySelectorAll(".panel-toggle").forEach(h=>{
   h.addEventListener("click", ()=>{
     const body = document.getElementById(h.dataset.target);
@@ -702,7 +716,7 @@ document.getElementById("exportCsv").addEventListener("click", () => {
   const blob = new Blob(["\uFEFF" + lineas.join("\r\n")], {type:"text/csv;charset=utf-8;"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `arg-ncaa-${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `arg-ncaa-${soloDestacados ? "destacados-" : ""}${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 
@@ -854,6 +868,7 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     textoFiltro("filterGenero"),
     textoFiltro("filterDivision"),
     textoFiltro("filterPais"),
+    soloDestacados ? `Mas de ${UMBRAL_ESTRELLA} puntos` : "",
     document.getElementById("search").value,
   ].filter(Boolean).join(" · ");
   // La leyenda se adapta al país filtrado: antes hablaba de la NCAA incluso en informes de España
@@ -901,6 +916,7 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     textoFiltro("filterGenero"),
     textoFiltro("filterDivision"),
     textoFiltro("filterPais"),
+    soloDestacados ? "destacados" : "",
     document.getElementById("search").value.trim().slice(0,20),
   ].filter(Boolean).map(s => s.replace(/\s+/g,"-").replace(/[^a-zA-Z0-9\-áéíóúÁÉÍÓÚüÜñÑ]/g,""));
   const filtroStr = partesFiltro.length ? partesFiltro.join("-") : "todos";
