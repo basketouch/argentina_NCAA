@@ -193,7 +193,7 @@
   <select id="filterGenero"><option value="">Todos los géneros</option></select>
   <select id="filterPais"><option value="">Todos los países</option></select>
   <select id="filterDivision"><option value="">Todas las divisiones</option></select>
-  <button id="btnDestacados" title="Solo destacados por anotación: más de 15 puntos ellos, más de 12 ellas">★ Destacados</button>
+  <button id="btnDestacados" title="Solo quienes sobresalen en anotación, rebotes o asistencias">★ Destacados</button>
   <button id="exportCsv" title="Descargar los datos filtrados en CSV" style="background:#fff;color:var(--text);border:1px solid var(--border);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text)'">CSV</button>
   <button id="exportPdf" title="Exportar tabla filtrada a PDF" style="background:#d63b3b;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s;" onmouseover="this.style.background='#b52e2e'" onmouseout="this.style.background='#d63b3b'">⬇ Exportar PDF</button>
 </div>
@@ -253,12 +253,25 @@ function divisionesMinoritarias(){
   return chicas.length > 1 ? new Set(chicas) : new Set();
 }
 
-// Umbral distinto por género: las medias anotadoras no son comparables entre
-// la competición masculina y la femenina
-const UMBRAL_ESTRELLA = { M: 15, F: 12 };
-const umbralDe = d => UMBRAL_ESTRELLA[d.genero] ?? 15;
-const esDestacado = d => parseFloat(d.pts) > umbralDe(d);
-const textoUmbral = () => `${UMBRAL_ESTRELLA.M} puntos ellos y ${UMBRAL_ESTRELLA.F} ellas`;
+// Destaca quien sobresale en cualquiera de las tres facetas, no solo anotando:
+// un base que reparte 7 asistencias aporta tanto como un anotador de 15 puntos.
+// Los umbrales difieren por género porque las medias no son comparables.
+const UMBRALES = {
+  pts: { M: 15, F: 12,  etiqueta: "anotación"   },
+  reb: { M: 7,  F: 6,   etiqueta: "rebotes"     },
+  ast: { M: 5,  F: 3.5, etiqueta: "asistencias" },
+};
+
+function facetasDestacadas(d){
+  return Object.entries(UMBRALES)
+    .filter(([campo, u]) => d[campo] && parseFloat(d[campo]) > u[d.genero])
+    .map(([, u]) => u.etiqueta);
+}
+const esDestacado = d => facetasDestacadas(d).length > 0;
+const motivoDestacado = d => {
+  const f = facetasDestacadas(d);
+  return f.length ? "Destaca en " + (f.length > 1 ? f.slice(0,-1).join(", ") + " y " + f.at(-1) : f[0]) : "";
+};
 let soloDestacados = false;
 
 const CAMPOS_NUM = ["pts","reb","ast","partidos","edad"];
@@ -565,7 +578,7 @@ function render(){
   tbody.innerHTML = rows.map((d,i)=>{
     const meta = TIER_META[d.tier] || {c:"var(--muted)",bg:"#eaedf1"};
     return `<tr style="border-left-color:${meta.c};cursor:pointer" data-idx="${i}" title="Ver detalle">
-      <td class="name">${d.nombre}${esDestacado(d) ? `<span class="estrella" title="Más de ${umbralDe(d)} puntos por partido">★</span>` : ''}${d.lesion ? `<span class="lesion-chip" title="${d.lesion}">✚ Lesión</span>` : ''}</td>
+      <td class="name">${d.nombre}${esDestacado(d) ? `<span class="estrella" title="${motivoDestacado(d)}">★</span>` : ''}${d.lesion ? `<span class="lesion-chip" title="${d.lesion}">✚ Lesión</span>` : ''}</td>
       <td>${d.genero}</td>
       <td><span class="tag" style="color:${meta.c};background:${meta.bg}">${d.tier}</span></td>
       <td class="num"${d.edad!==null && d.edad>=25 ? ' style="color:var(--t2)" title="Cerca del límite de 25"' : ''}>${d.edad===null ? "—" : (d.edadAprox?"~":"")+d.edad}</td>
@@ -636,7 +649,7 @@ function openModal(d){
   const meta = TIER_META[d.tier] || {c:"var(--muted)",bg:"#eaedf1"};
   document.getElementById("modalTierBar").style.background = meta.c;
   document.getElementById("modalName").innerHTML = d.nombre +
-    (esDestacado(d) ? ` <span class="estrella" title="Más de ${umbralDe(d)} puntos por partido">★</span>` : "");
+    (esDestacado(d) ? ` <span class="estrella" title="${motivoDestacado(d)}">★</span>` : "");
   const tag = document.getElementById("modalTag");
   tag.textContent = d.tier;
   tag.style.color = meta.c;
@@ -905,7 +918,10 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
   ly += 4;
   const nDestacados = _currentRows.filter(esDestacado).length;
   if (nDestacados) {
-    doc.text(`(*) Destacados por anotacion, mas de ${UMBRAL_ESTRELLA.M} puntos ellos y ${UMBRAL_ESTRELLA.F} ellas: ${nDestacados} en este informe.`, 14, ly);
+    doc.text("(*) Destacados en anotacion, rebotes o asistencias. Umbral por genero: "
+           + `${UMBRALES.pts.M}/${UMBRALES.reb.M}/${UMBRALES.ast.M} ellos, `
+           + `${UMBRALES.pts.F}/${UMBRALES.reb.F}/${UMBRALES.ast.F} ellas. `
+           + `${nDestacados} en este informe.`, 14, ly);
     ly += 4;
   }
   ly += 1;
