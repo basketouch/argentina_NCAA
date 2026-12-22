@@ -31,7 +31,7 @@ Las tres fuentes:
 
   acb      Ficha de jugador de acb.com. La ref es el id.
 """
-import json, re, subprocess, sys, tempfile, time, unicodedata, urllib.request, urllib.error
+import csv, datetime, json, re, subprocess, sys, tempfile, time, unicodedata, urllib.request, urllib.error
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -165,6 +165,78 @@ def de_feb(ref, nombre):
     return None
 
 
+# -------------------------------------------------------------- histórico
+
+HIST = "historico.csv"
+HIST_COLS = ["fecha", "nombre", "partidos", "pts", "reb", "ast", "institucion", "division"]
+
+
+def lee_historico():
+    ruta = BASE / HIST
+    if not ruta.exists():
+        return []
+    with ruta.open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f, delimiter=";"))
+
+
+def registra_historico(data, cuando=None):
+    """Guarda una instantánea de las cifras. Una por día como mucho, para que
+    ejecutar el script varias veces en una tarde no infle el fichero."""
+    fecha = cuando or datetime.date.today().isoformat()
+    filas = lee_historico()
+    if any(f["fecha"] == fecha for f in filas):
+        filas = [f for f in filas if f["fecha"] != fecha]      # se reemplaza la del día
+
+    nuevas = [{"fecha": fecha, "nombre": p["nombre"],
+               "partidos": p.get("partidos", ""), "pts": p.get("pts", ""),
+               "reb": p.get("reb", ""), "ast": p.get("ast", ""),
+               "institucion": p.get("institucion", ""), "division": p.get("division", "")}
+              for p in data if p.get("pts") or p.get("partidos")]
+
+    todas = sorted(filas + nuevas, key=lambda f: (f["fecha"], f["nombre"]))
+    with (BASE / HIST).open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=HIST_COLS, delimiter=";")
+        w.writeheader()
+        w.writerows(todas)
+    return len(nuevas)
+
+
+def avisos_por_estancamiento(data, dias=21):
+    """Quien lleva semanas sin sumar partidos suele haberse lesionado, haber
+    cambiado de club o haber dejado el equipo. El script no puede saber cuál,
+    pero sí señalar que algo pasa."""
+    filas = lee_historico()
+    if not filas:
+        return []
+    hoy = datetime.date.today()
+    por_jugador = {}
+    for f in filas:
+        por_jugador.setdefault(f["nombre"], []).append(f)
+
+    avisos = []
+    for p in data:
+        h = sorted(por_jugador.get(p["nombre"], []), key=lambda f: f["fecha"])
+        if len(h) < 2:
+            continue
+        actual = str(p.get("partidos", "") or "")
+        # Primera instantánea con el mismo número de partidos que ahora
+        iguales = [f for f in h if f["partidos"] == actual]
+        if not iguales or not actual or actual == "0":
+            continue
+        desde = datetime.date.fromisoformat(iguales[0]["fecha"])
+        pasados = (hoy - desde).days
+        if pasados >= dias:
+            avisos.append((p["nombre"], actual, pasados))
+        # Un cambio de club deja las cifras viejas apuntando a otro sitio.
+        # Se compara con la última instantánea ANTERIOR a hoy: la de hoy ya
+        # llevaría el club nuevo y nunca detectaría nada.
+        previas = [f for f in h if f["fecha"] != hoy.isoformat() and f["institucion"]]
+        if previas and previas[-1]["institucion"] != p.get("institucion", ""):
+            avisos.append((p["nombre"],
+                           f"cambió de club: {previas[-1]['institucion']} -> {p.get('institucion')}", 0))
+    return avisos
+
+
 # ------------------------------------------------------------------ motor
 
 FUENTES = {"sidearm": de_sidearm, "espn": de_espn, "feb": de_feb}
@@ -224,10 +296,23 @@ def main():
     if saltados:
         print(f"\n  Se actualizan a mano (prospectos, fuentes sin automatizar): {saltados}")
 
-    if escribir and cambios:
-        (BASE / "jugadores.json").write_text(
-            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"\njugadores.json actualizado. Ejecuta ahora:  python3 sync.py")
+    avisos = avisos_por_estancamiento(data)
+    if avisos:
+        print("\n  ATENCION, conviene comprobar a mano:")
+        for nombre, dato, dias in avisos:
+            if dias:
+                print(f"    {nombre:24} sigue con {dato} partidos desde hace {dias} dias")
+            else:
+                print(f"    {nombre:24} {dato}")
+
+    if escribir:
+        if cambios:
+            (BASE / "jugadores.json").write_text(
+                json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        n = registra_historico(data)
+        print(f"\nInstantanea guardada en {HIST} ({n} jugadores).")
+        if cambios:
+            print("jugadores.json actualizado. Ejecuta ahora:  python3 sync.py")
 
 
 if __name__ == "__main__":
