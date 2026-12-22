@@ -31,7 +31,7 @@ Las tres fuentes:
 
   acb      Ficha de jugador de acb.com. La ref es el id.
 """
-import json, re, subprocess, sys, tempfile, urllib.request
+import json, re, subprocess, sys, tempfile, unicodedata, urllib.request
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -47,10 +47,16 @@ def baja(url, binario=False):
         return r.read() if binario else r.read().decode("utf-8", "ignore")
 
 
+def sin_tildes(t):
+    """Los rosters estadounidenses escriben Lopez y Rodriguez, sin tilde."""
+    return "".join(c for c in unicodedata.normalize("NFD", t)
+                   if unicodedata.category(c) != "Mn")
+
+
 def apellido(nombre):
     """Los rosters listan "Apellido, Nombre"; nos basta el último apellido."""
     partes = nombre.replace(".", "").split()
-    return partes[-1] if partes else nombre
+    return sin_tildes(partes[-1] if partes else nombre).lower()
 
 
 # ---------------------------------------------------------------- sidearm
@@ -67,9 +73,9 @@ def de_sidearm(ref, nombre):
                            capture_output=True, text=True).stdout
     Path(tmp).unlink(missing_ok=True)
 
-    ape = apellido(nombre).lower()
+    ape = apellido(nombre)
     for linea in texto.splitlines():
-        if ape not in linea.lower():
+        if ape not in sin_tildes(linea).lower():
             continue
         t = linea.split()
         # Estructura fija de Sidearm, contando DESDE EL FINAL porque el nombre
@@ -155,7 +161,7 @@ def main():
         solo = sys.argv[sys.argv.index("--solo") + 1].lower()
 
     data = json.loads((BASE / "jugadores.json").read_text(encoding="utf-8"))
-    cambios, fallos, saltados = [], [], 0
+    cambios, fallos, saltados, sin_debutar = [], [], 0, []
 
     for p in data:
         if solo and solo not in p["nombre"].lower():
@@ -170,7 +176,12 @@ def main():
             fallos.append((p["nombre"], f"{type(e).__name__}: {e}"))
             continue
         if not nuevo:
-            fallos.append((p["nombre"], "no se encontró su fila en la fuente"))
+            # Quien no ha debutado no sale en la tabla de estadísticas:
+            # es lo esperado, no un fallo de lectura
+            if str(p.get("partidos", "")) == "0":
+                sin_debutar.append(p["nombre"])
+            else:
+                fallos.append((p["nombre"], "no se encontró su fila en la fuente"))
             continue
         nuevo.pop("_linea", None); nuevo.pop("_celdas", None)
         for campo, valor in nuevo.items():
@@ -192,8 +203,10 @@ def main():
         print(f"\n  No se pudieron leer ({len(fallos)}):")
         for n, e in fallos:
             print(f"    {n:24} {e}")
+    if sin_debutar:
+        print(f"\n  Aún sin debutar, correcto que no tengan cifras: {', '.join(sin_debutar)}")
     if saltados:
-        print(f"\n  Sin fuente configurada: {saltados}")
+        print(f"\n  Se actualizan a mano (prospectos, fuentes sin automatizar): {saltados}")
 
     if escribir and cambios:
         (BASE / "jugadores.json").write_text(
