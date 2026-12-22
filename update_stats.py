@@ -143,18 +143,25 @@ def de_espn(ref, nombre):
 def de_feb(ref, nombre):
     url = f"https://baloncestoenvivo.feb.es/jugador/{ref}"
     html = baja(url)
-    filas = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
-    for fila in filas:
+    # La ficha trae DOS tablas con la misma estructura de 20 columnas: primero
+    # las medias por partido y después los totales. Nos quedamos con la primera
+    # fila "LR" (Liga Regular), que es la de medias; "PO" es playoff y la fila
+    # sin fase es el acumulado de todas.
+    #   0 FASE · 1 Part · 2 MIN · 3 PT · ... · 10 RT · 11 AS
+    for fila in re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S):
         celdas = [re.sub(r"<[^>]+>", "", c).strip().replace("&nbsp;", "")
                   for c in re.findall(r"<td[^>]*>(.*?)</td>", fila, re.S)]
-        if len(celdas) < 10:
+        if len(celdas) < 12 or celdas[0] != "LR":
             continue
-        # PENDIENTE: falta fijar qué columna es cada cosa en la tabla de la FEB.
-        # La página responde bien (200 con User-Agent de navegador) y la tabla
-        # trae las columnas Part, MIN, PT, RT, AS, pero hay varias filas por
-        # jugador (Liga Regular, Copa) y hay que quedarse solo con la de liga.
-        # Mientras tanto estos diez se actualizan a mano.
-        return None
+        def num(i):
+            try:
+                return float(celdas[i].replace(",", "."))   # la FEB usa coma decimal
+            except (ValueError, IndexError):
+                return None
+        pj = num(1)
+        if pj is None:
+            continue
+        return {"partidos": int(pj), "pts": num(3), "reb": num(10), "ast": num(11)}
     return None
 
 
