@@ -212,6 +212,7 @@
       <th data-k="genero">Género</th>
       <th data-k="tier">Nivel</th>
       <th data-k="nacimiento">Nacimiento</th>
+      <th data-k="edad" class="num">Edad</th>
       <th data-k="posicion">Posición</th>
       <th data-k="institucion">Club / Universidad</th>
       <th data-k="division">División</th>
@@ -242,7 +243,7 @@ function divisionesMinoritarias(){
   return chicas.length > 1 ? new Set(chicas) : new Set();
 }
 
-const CAMPOS_NUM = ["pts","reb","ast","partidos"];
+const CAMPOS_NUM = ["pts","reb","ast","partidos","edad"];
 
 const PAIS_COLOR = { "USA": "#2876e0", "España": "#d63b3b" };
 
@@ -269,27 +270,27 @@ const FALLBACK_DATA = [
 ["Alma Bourgarel","F","España","Confirmado 2026-27","N/D","08/11/2006","Base","N/D","Lanús","Xerez CD","LF2","","","","","","Confirmada en Xerez CD 2026-27","12/2026","https://beta.feb.es/lf-2/jugadoras","1.70m, base. Doble nacionalidad hispano-argentina. Formada en Lanús (2013-2021), Campus Promete y Obras Sanitarias. Internacional formativa y absoluta con Argentina. Temporada 26-27 de alto rendimiento en LF2: 22 puntos, 5 rebotes y 4 asistencias ante Viladecans en la jornada 10, y 17 puntos con 6 asistencias ante Lucentum en la 11. Mejor defensora 2023 del Basketball Without Borders (NBA). Nota: su perfil profesional la da nacida en Detroit (Michigan), lo que no encaja con el origen bonaerense que se le atribuía; pendiente de aclarar."],
 ["Simón Gradín","M","España","Prospecto","Prospecto","31/03/2008","Ala-pívot / Alero","Buenos Aires","Náutico Buchardo / Estudiantes Madrid (ESP)","Movistar Estudiantes B","Segunda FEB","","","","","","En Segunda FEB con Estudiantes B; prospecto NCAA","2026","https://zonadebasquet.com/2026/09/14/los-u22-de-la-segunda-feb/","2.06-2.08m. Doble nacionalidad argentino-francesa. Formado en Náutico Buchardo y Obras Sanitarias antes de llegar a la cantera de Estudiantes. Internacional con Argentina en el Mundial U17 (Turquía 2024) y U19 2025. Debut destacado en la Euroliga Junior Next Gen (marzo 2026). Salta al equipo de Segunda FEB del Estudiantes para foguearse. Campus NBA y NCAA; ha expresado interés en la NCAA. Juega con regularidad en Segunda FEB pese a perderse parte de la pretemporada por lesión: 13 puntos ante Badajoz el 16/11 y 8 ante Toledo y SBA. Nota: la ficha del filial del Estudiantes le asigna el 10/05/2002 como fecha de nacimiento, lo que contradice su condición de internacional U17 en 2024; se mantiene el 31/03/2008."],
 ["Bautista Giralt","M","USA","Confirmado 2026-27","Junior","04/06/2004","Pívot","Buenos Aires","Obras Basket","Albany → Saint Leo","NCAA D-II","","","","","","Confirmado en Saint Leo 2026-27","2026","https://ualbanysports.com/sports/mens-basketball/roster/bautista-giralt/11023","Superó una cirugía de corazón antes de su debut en Albany. NBA Academy Latin America. Argentina Mundial FIBA 2023. 2025-26: 17 partidos (2.0 pts / 0.9 reb) en Albany; se transfiere a Saint Leo (D-II) para 2026-27."],
-["Lucas Mercandino","M","USA","Confirmado 2026-27","Senior","N/D","Alero","Córdoba","N/D","Lubbock Christian → Washburn","NCAA D-II","","","","","","Confirmado en Washburn 2026-27","2026","https://lcuchaps.com/sports/mens-basketball/roster/lucas-mercandino/4926","Promedió 11.6 pts / 3.3 reb en Lubbock Christian. Graduado con licenciatura en finanzas, inicia MBA en Washburn."],
+["Lucas Mercandino","M","USA","Confirmado 2026-27","Senior","03/06/2003","Alero","Córdoba","N/D","Lubbock Christian → Washburn","NCAA D-II","","","","","","Confirmado en Washburn 2026-27","28/04/2026","https://wusports.com/sports/mens-basketball/roster","Alero de 6'6\" y 210 lb, dorsal 1. En Lubbock Christian promedió 11.6 puntos, 3.3 rebotes y 3.3 asistencias, y entró en el tercer equipo All-Lone Star Conference. Antes pasó por La Salle (2022-25, con un año de redshirt). Estudia Finanzas. Fecha de nacimiento de una sola fuente: conviene contrastarla."],
 ["Facundo Aranda","M","USA","Confirmado 2026-27","Junior","2002","Base","Mendoza","N/D","Biola","NCAA D-II","","","","","","Confirmado en Biola 2026-27","N/D","https://athletics.biola.edu/sports/mens-basketball/roster/facundo-aranda/8456",""],
 ["Bautista Rodríguez","M","USA","Confirmado 2026-27","Junior","13/04/2004","Alero","Santa Fe","N/D","Indiana Univ. of Pennsylvania","NCAA D-II","9","9.8","3.6","1.8","","Confirmado en Indiana Univ. of Pennsylvania 2026-27","12/2026","https://iupathletics.com/sports/mens-basketball/roster/bautista-rodriguez/10579","Titular en los 9 partidos disputados hasta el 20/12/2026, con 9.8 puntos, 3.6 rebotes y un 48.7% en triples (19 de 39) en 31.9 minutos. El equipo marcha 5-4."],
 ["Matías Zanotto","M","USA","Confirmado 2026-27","Sophomore","30/05/2005","Ala-pívot","Bahía Blanca","N/D","Augusta","NCAA D-II","13","8.2","4.2","1.5","","Confirmado en Augusta 2026-27","12/2026","https://augustajags.com/sports/mens-basketball/roster/matias-zanotto/5675","13 partidos hasta el 19/12/2026, dos de ellos como titular, con 8.2 puntos, 4.2 rebotes y un 48.7% en triples en 24.5 minutos. Augusta marcha 10-3."],
 ["Tobías Lábaque","M","USA","Confirmado 2026-27","Junior","2005","Escolta","Córdoba","N/D","Lynchburg","NCAA D-III","3","0.7","1.0","0.3","","Confirmado en Lynchburg 2026-27","12/2026","https://lynchburgsports.com/sports/mens-basketball/roster/tobias-labaque/8439","Rol reducido: 3 partidos y 16 minutos en lo que va de temporada. Lynchburg marcha 9-1."],
-["Bernardo Zappia","M","USA","Confirmado 2026-27","Sophomore","N/D","Pívot","Funes","N/D","Whittier","NCAA D-III","1","4.0","1.0","","","Confirmado en Whittier 2026-27","12/2026","https://wcpoets.com/sports/mens-basketball/roster/bernardo-zappia/8378","Rol muy reducido: 1 partido y 13 minutos con 4 puntos. Whittier marcha 8-2."],
-["Delfina Cergneux","F","USA","Confirmado 2026-27","Sophomore","N/D","N/D","Entre Ríos","N/D","Florida SouthWestern → Eastern New Mexico","NCAA D-II","","","","","","Confirmado en Eastern New Mexico 2026-27","2026","https://www.fswbucs.com/sports/wbkb/2025-26/roster","Nombre correcto: 'Cergneux'"],
+["Bernardo Zappia","M","USA","Confirmado 2026-27","Sophomore","2007","Pívot","Funes, Santa Fe","San Telmo de Funes","Whittier","NCAA D-III","1","4.0","1.0","","","Confirmado en Whittier 2026-27","12/2026","https://wcpoets.com/sports/mens-basketball/roster/bernardo-zappia/8378","Rol muy reducido: 1 partido y 13 minutos con 4 puntos. Whittier marcha 8-2. Integró el seleccionado U17 de la Asociación Rosarina campeón provincial en 2024, categoría de nacidos en 2007. Formado en San Telmo de Funes; el Colegio Sol es su secundaria."],
+["Delfina Cergneux","F","USA","Confirmado 2026-27","Sophomore","27/02/2005","N/D","Entre Ríos","N/D","Florida SouthWestern → Eastern New Mexico","NCAA D-II","","","","","","Confirmado en Eastern New Mexico 2026-27","2026","https://www.fiba.basketball/en/players/302886","Nombre correcto: 'Cergneux' 1.82m. Internacional con Argentina en el U16 Américas 2021, el Mundial U17 2022 y el Sudamericano U18 2022. En Florida SouthWestern fue titular en 26 de 31 partidos con 5.2 puntos y 6.2 rebotes."],
 ["Alonso Easterling","M","USA","En seguimiento","Redshirt Freshman","20/02/2006","Pívot","Fayetteville, NC (padre argentino)","N/D","Canisius → MSU West Plains (NJCAA)","NJCAA","","","","","","Sin verificar para 2026-27","N/D","https://msuwpgrizzlies.com/sports/mbkb/2025-26/bios/easterling-alonso-2025-26","6'11\". Hijo de Stanley Easterling (histórico de la Liga Argentina, 428 partidos). Vive en USA desde los 4 años. Comenzó en Canisius (NCAA D-I), se transfirió a MSU West Plains (NJCAA) como Redshirt Freshman. Diciembre 2026: no se ha podido verificar su situación, porque la web de MSU-West Plains y la de la NJCAA bloquean el acceso y no hay roster 26-27 indexado. Su perfil se describe como redshirt sophomore con tres años de elegibilidad buscando la D-I. En la 25-26 promedió 8.9 puntos, 7.7 rebotes y 3.1 tapones en 11 partidos. Discrepancia de fecha de nacimiento: ScoutBasketball, RealGM y FIBA dan el 21/02/2008, frente al 20/02/2006 que figura aquí; esta última encaja mejor con haber sido freshman en Canisius en 2024-25."],
 ["Juan Fernández","M","USA","Confirmado 2026-27","N/D","21/11/2002","Base / Escolta","N/D","N/D","South Carolina","NCAA D-I","","","","","","Confirmado en South Carolina (SEC) 2026-27","N/D","https://basquetplus.com/ncaa-nil-juan-fernandez-girona-south-carolina-dinero-lee-aaliya","Era profesional en Girona (ACB). Primer argentino en el SEC. Presente en la selección argentina senior. Debut arrollador el 4/11/2026: 20 puntos, 7 rebotes y 3 asistencias ante Stetson. El 19/12 sumó 12 puntos y 2 tapones en la victoria sobre Maryland."],
 ["Fidel Rotta","M","USA","Confirmado 2026-27","Freshman","01/11/2007","Ala-pívot / Pívot","Ezeiza, Buenos Aires","Boca Juniors","Niagara","NCAA D-I","","","","","","Confirmado en roster 2026-27","23/07/2026","https://purpleeagles.com/news/2026/7/23/mens-basketball-announces-addition-of-12-student-athletes-to-the-purple-eagles-2026-27-roster.aspx","6'9\" (206cm). Nacido el 01/11/2007. Formado en Boca Juniors; promedió 4.0 pts / 1.1 reb en Liga Nacional 2025-26. Representó a Argentina en U16 AmeriCup."],
 ["Francisco Espinosa","M","España","Confirmado 2026-27","Profesional","21/06/2004","Ala-pívot","N/D","N/D","Movistar Estudiantes","Segunda FEB","11","4.3","3.2","","","Fichó por Movistar Estudiantes tras dejar la NCAA","2026","https://scoutbasketball.com/player/francisco-espinosa","2.03-2.08m según la fuente. Dejó Maryville University (NCAA D-II) y dio el salto al baloncesto profesional español. En la 26-27 lleva 11 partidos con 4.3 puntos y 3.2 rebotes en 14.8 minutos."],
-["Giovanni Toscanini","M","USA","Confirmado 2026-27","Senior","N/D","Escolta","N/D","N/D","New College of Florida","NCAA D-III","13","9.6","2.1","1.4","","Confirmado en New College of Florida 2026-27","12/2026","https://www.ellitoral.com/deportes/video-argentinos-jugaran-primera-division-basquet-universitario-unidos-ncaa-ahora-hoy-argentina-basquet-francisco-caffaro-marcus-adams-jr-lee-aaliya-seleccion_0_LVsMyO2hkc.html","Año sénior con rol relevante: 13 partidos, 6 como titular, 9.6 puntos y 1.4 asistencias en 20.7 minutos. Formado en Lake Mary HS de Orlando."],
+["Giovanni Toscanini","M","USA","Confirmado 2026-27","Senior","N/D","Escolta","N/D","N/D","New College of Florida","NAIA","13","9.6","2.1","1.4","","Confirmado en New College of Florida 2026-27","12/2026","https://www.ellitoral.com/deportes/video-argentinos-jugaran-primera-division-basquet-universitario-unidos-ncaa-ahora-hoy-argentina-basquet-francisco-caffaro-marcus-adams-jr-lee-aaliya-seleccion_0_LVsMyO2hkc.html","Año sénior con rol relevante: 13 partidos, 6 como titular, 9.6 puntos y 1.4 asistencias en 20.7 minutos. Formado en Lake Mary HS de Orlando. New College of Florida compite en la NAIA (Sun Conference), no en la NCAA D-III. Está en el programa desde su temporada inaugural, la 2023-24. No tiene ficha FIBA por no haber jugado con Argentina, así que su fecha de nacimiento no consta en ninguna fuente."],
 ["Santiago Insaurralde","M","USA","En seguimiento","N/D","2002","Escolta / Alero","Posadas, Misiones","Sarmiento de Resistencia","Allen University","NAIA","","","","","","Sin confirmar que llegara a jugar","N/D","https://theuscaa.com/sports/mbkb/2023-24/players/santiagoinsaurralde6xuq","1.96m. Base de Misiones. USCAA (United States Collegiate Athletic Association). Diciembre 2026: aparece vinculado a Allen University (NAIA, Carolina del Sur), pero su ficha da error 404, no figura en el roster 26-27 ni en las estadísticas acumuladas de 25-26 ni 26-27. Lo más probable es que fichara y no llegara a jugar, pero no está confirmado."],
 ["Gianella Espedale","F","USA","Confirmado 2026-27","N/D","13/08/2005","N/D","N/D","N/D","Washington State","NCAA D-I","","","","","","Confirmado en Washington State 2026-27","2026","https://wsucougars.com/sports/womens-basketball/roster",""],
-["Rocco Lence","M","USA","Prospecto","Class 2027","N/D","N/D","N/D","N/D","DME Academy","Prep","","","","","","Prospecto Prep — Class 2027","2026","PlayPro Global","Prospecto Class 2027 en DME Academy"],
-["Agustín Jenik Chasco","M","USA","Confirmado 2026-27","N/D","N/D","Pívot","Buenos Aires","N/D","Elmhurst University","NCAA D-III","","","","","","Confirmado en Elmhurst 2026-27","2026","https://elmhurstathletics.com/sports/mens-basketball/roster","6'8\". Llega desde IMG Academy. Anunciado entre los seis fichajes para 2026-27."],
+["Rocco Lence","M","USA","Prospecto","Class 2027","2009","N/D","Mar del Plata, Buenos Aires","Peñarol de Mar del Plata","DME Academy","Prep","","","","","","Prospecto Prep — Class 2027","2026","https://www.lacapitalmdp.com/movimiento-en-las-formativas-de-penarol-llega-bulchi-alessandrini-y-lence-se-va-al-exterior/","Marplatense formado en Peñarol desde 2016, viajó a DME Academy (Daytona Beach) para terminar la secundaria. Participó en un campus de la selección argentina U15 en 2024, categoría de nacidos en 2009, y en enero de 2026 la prensa le atribuía 16 años. No figura en el buscador público de DME, así que su continuidad allí no está confirmada."],
+["Agustín Jenik Chasco","M","USA","Confirmado 2026-27","Freshman","N/D","Pívot","Buenos Aires","N/D","Elmhurst University","NCAA D-III","","","","","","En plantilla de Elmhurst, aún sin minutos","2026","https://elmhurstbluejays.com/sports/mens-basketball/roster","6'8\". Llega desde IMG Academy. Anunciado entre los seis fichajes para 2026-27. Figura en el roster 26-27 con el dorsal 54, 6'8\" y 220 lb, como freshman procedente de IMG Academy; estudia Administración de Empresas. No aparece en las estadísticas acumuladas de la temporada: sigue sin debutar."],
 ["Lucas Giovannetti","M","España","Confirmado 2026-27","Profesional","14/06/2005","Alero","Del Viso, Buenos Aires","Club Sportivo Escobar","Movistar Estudiantes","Primera FEB","","","","","","Confirmado en Movistar Estudiantes 2026-27","14/07/2025","https://www.feb.es/2025/7/14/baloncesto/lucas-giovannetti-seguira-plantilla-del-movistar-estudiantes/102719.aspx","2.00m. Doble nacionalidad argentino-italiana. En la cantera de Estudiantes desde junio de 2020, ascendido al primer equipo en 2024. Cedido al Fibwi Palma en la 24-25. Oro con Argentina en los Juegos Panamericanos 2023."],
 ["Mateo Díaz","M","España","Confirmado 2026-27","Profesional","06/03/2002","Base","Gualeguaychú, Entre Ríos","Racing de Gualeguaychú","Flexicar Fuenlabrada","Primera FEB","","","","","","Renovado en Flexicar Fuenlabrada 2026-27","01/07/2026","https://www.feb.es/2026/7/1/baloncesto/flexicar-fuenlabrada-seguira-contando-con-juego-total-mateo-diaz/105301.aspx","1.88m. Tercera temporada en Fuenlabrada; antes en Gipuzkoa Basket (24-25). En la 25-26 promedió 13 pts, 4.2 reb, 4 asist, 38.7% en triples y 85% en tiros libres. Debut reciente con la selección absoluta; Mundiales U17 y U19, plata en el Sudamericano U17. Formado también en Sport Club Cañadense y Central Entrerriano."],
 ["Silvano Merlo","M","España","Confirmado 2026-27","Profesional","19/08/2002","Base","Junín, Buenos Aires","Club Ciclista Juninense","Bueno Arenas Albacete Basket","Primera FEB","","","","","","Renovado en Albacete tras el ascenso 2026-27","19/06/2026","https://www.feb.es/2026/6/19/baloncesto/silvano-merlo-renueva-con-bueno-arenas-albacete-basket/105156.aspx","1.93m, 84 kg. Doble nacionalidad argentino-italiana. Primera renovación de Albacete tras lograr el ascenso desde Segunda FEB (6-0 en el playoff). En Segunda FEB 25-26 promedió 10.2 pts, 7.9 reb y 6 asist. En España desde octubre de 2020: Clínica Ponferrada, CB La Flecha y Palencia Baloncesto. Mundial U19 2021. Hijo de Raúl Merlo (LNB); su hermano Álvaro juega en Segunda FEB."],
 ["Juan Ignacio Tavelli","M","España","Confirmado 2026-27","Profesional","23/08/2001","Base","Buenos Aires","N/D","Ciudad Molina Basket","Segunda FEB","","","","","","Renovado por dos años, cubre 2026-27","10/07/2025","https://www.feb.es/2025/7/10/baloncesto/juan-ignacio-tavelli-primera-renovacion-ciudad-molina-basket/102648.aspx","1.88m. Doble nacionalidad ítalo-argentina. Más de 100 partidos FEB y dos ascensos: uno con Gandía y otro con Molina. Antes dos años en Liga EBA con Molina y etapa junior en Madrid. Formado en la cantera del propio Molina Basket. Más de 10 de valoración media."],
-["Lucas Sigismonti","M","España","Confirmado 2026-27","Profesional","N/D","Ala-pívot","N/D","N/D","Jaén Paraíso Interior","Segunda FEB","","14.3","","","","Renovado en Jaén 2026-27","28/07/2026","https://www.feb.es/2026/7/28/baloncesto/lucas-sigismonti-continuara-defendiendo-camiseta-del-jaen-paraiso-interior/105745.aspx","Tercera temporada en el club y pieza clave del histórico ascenso a Segunda FEB logrado en Alginet. Renovado por Borja Medina, que mantiene el bloque del ascenso. Buen físico, trabajador y buena mano. Titular en Jaén con 14.3 puntos de media en la 26-27."],
+["Lucas Sigismonti","M","España","Confirmado 2026-27","Profesional","28/08/2003","Ala-pívot","N/D","N/D","Jaén Paraíso Interior","Segunda FEB","","14.3","","","","Primera temporada en Jaén Paraíso Interior","28/07/2026","https://www.fiba.basketball/en/players/259660-lucas-sigismonti","2.01m, doble nacionalidad argentina y española. Promedia 14.3 puntos como titular en Jaén. Internacional juvenil con Argentina: Sudamericano U15 2018, U16 Américas 2019 y Sudamericano U17 2019. Trayectoria previa en España: cantera del Baskonia (2019-22), CB Zamora, Cáceres y CB Andújar (2024-26)."],
 ["Nerea Lagowski","F","España","Confirmado 2026-27","Profesional","2006","Pívot","N/D","N/D","Valencia Basket (filial)","LF Challenge","","","","","","Confirmada en el filial del Valencia Basket 2026-27","10/08/2026","https://www.feb.es/2026/8/10/baloncesto/valencia-basket-define-plantilla-staff-para-nueva-etapa-challenge/105930.aspx","1.95m. Contrato con Valencia Basket hasta 2028-29. Juega en el filial taronja, que estrena plaza en LF Challenge; la cesión a La Cordà de Paterna fue solo hasta el final de la 25-26. Llegó desde Universidad Austral (LNF Chile), donde fue máxima reboteadora. Internacional en todas las categorías formativas; en el U18 AmeriCup 2024 promedió 8.3 puntos y 9.8 rebotes, mejor pívot del quinteto ideal y bronce. Nota: la ficha federativa la registra como polaca, así que su nacionalidad argentina no consta en los datos oficiales."],
 ["Victoria Gauna","F","España","Confirmado 2026-27","Profesional","22/07/2001","Pívot / Ala-pívot","Mendoza","N/D","Osés Construcción Ardoi","LF Challenge","","","","","","Confirmada en Ardoi 2026-27, en plantilla oficial","12/2026","https://www.feb.es/lfchallenge/2026/8/11/baloncesto/tablas-mercado-oficial-fichajes-202627/105935.aspx","1.85m. Figura en la plantilla cerrada del Ardoi en la tabla oficial de mercado de la FEB, donde aparece como pívot. Dorsal 5 según la prensa navarra. Está jugando: aparece entre las líderes de tapones de LF Challenge con 0.8 por partido. Integró el plantel campeón del Sudamericano 2026 con Argentina."],
 ["Gonzalo Corbalán","M","España","Confirmado 2026-27","Profesional","03/03/2002","Escolta","Resistencia, Chaco","N/D","Valencia Basket","ACB","","","","","","Fichado por Valencia hasta 2029","03/07/2026","https://nostresport.com/el-valencia-basket-se-refuerza-con-gonzalo-corbalan-hasta-2029/","1.93m. Valencia pagó su cláusula a San Pablo Burgos; contrato hasta junio de 2029. Fue la revelación de la ACB 25-26 con 15.1 puntos, noveno máximo anotador, y entró en el Segundo Mejor Quinteto de la Liga Endesa. Tiene pasaporte español y ocupa plaza de comunitario. Se formó en España desde 2021 en Burgos, pasando por EBA, LEB Oro y Primera FEB. Mundial U19 2021 y plata en la AmeriCup 2025."],
@@ -305,7 +306,30 @@ const FALLBACK_DATA = [
   fuente:r[18], notas:r[19]
 }));
 
-let DATA = FALLBACK_DATA;
+// La edad se calcula al vuelo: el dato duro es la fecha, la edad caduca
+function calcEdad(nac){
+  if(!nac || nac === "N/D") return null;
+  const hoy = new Date();
+  const f = nac.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(f){
+    const dd = +f[1], mm = +f[2], yy = +f[3];
+    let e = hoy.getFullYear() - yy;
+    if(hoy.getMonth()+1 < mm || (hoy.getMonth()+1 === mm && hoy.getDate() < dd)) e--;
+    return e;
+  }
+  const y = nac.match(/(\d{4})/);          // "2004" o "1996/97": año aproximado
+  return y ? hoy.getFullYear() - +y[1] : null;
+}
+
+function conEdad(arr){
+  arr.forEach(d=>{
+    d.edad = calcEdad(d.nacimiento);
+    d.edadAprox = d.edad !== null && !/^\d{2}\/\d{2}\/\d{4}$/.test(d.nacimiento);
+  });
+  return arr;
+}
+
+let DATA = conEdad(FALLBACK_DATA);
 let sortStack = []; // [{key, asc}, ...]
 
 const DATA_URL = "/jugadores.json";
@@ -319,7 +343,7 @@ async function loadFromSheet(silent){
     if(!res.ok) throw new Error("HTTP "+res.status);
     const newData = await res.json();
     if(!newData.length) throw new Error("Sin datos");
-    DATA = newData;
+    DATA = conEdad(newData);
     refreshSelectsAndRender();
     if(statusEl) statusEl.textContent = "Actualizado · " + new Date().toLocaleTimeString("es-AR");
     if(dotEl) dotEl.className = "sync-dot ok";
@@ -519,6 +543,7 @@ function render(){
       <td>${d.genero}</td>
       <td><span class="tag" style="color:${meta.c};background:${meta.bg}">${d.tier}</span></td>
       <td>${d.nacimiento||"—"}</td>
+      <td class="num"${d.edad!==null && d.edad>=25 ? ' style="color:var(--t2)" title="Cerca del límite de 25"' : ''}>${d.edad===null ? "—" : (d.edadAprox?"~":"")+d.edad}</td>
       <td>${d.posicion}</td>
       <td>${d.institucion}</td>
       <td>${d.division || "—"}</td>
@@ -666,15 +691,28 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
-  const cols = ["Nombre","Género","País","Nivel","Nacimiento","Posición","Club / Universidad","División","PTS","Fecha","Notas"];
+    const paisFiltrado = !!document.getElementById("filterPais").value;
+  // Si se filtra por un país, la columna repetiría el mismo valor en cada fila:
+  // ese ancho se aprovecha mejor en las notas, que es lo que se corta
+  const cols = ["Nombre","Edad","Gén.","Nivel","Posición","Club / Universidad","División","PTS"]
+    .concat(paisFiltrado ? [] : ["País"]).concat(["Notas"]);
   const pdfStr = s => (s || "N/D").replace(/→/g, ">").replace(/[^\x00-\xFF]/g, "?");
+  // Recorta sin partir palabras y remata con puntos suspensivos
+  const recorta = (txt, max) => {
+    if(!txt) return "";
+    if(txt.length <= max) return txt;
+    const cortado = txt.slice(0, max);
+    const esp = cortado.lastIndexOf(" ");
+    return (esp > max * 0.6 ? cortado.slice(0, esp) : cortado).replace(/[\s,;.]+$/, "") + "...";
+  };
   const rows = _currentRows.map(d => [
     pdfStr(d.nombre) + (d.lesion ? " (lesionado)" : ""),
-    d.genero === "M" ? "Masc." : "Fem.", pdfStr(d.pais), d.tier,
-    pdfStr(d.nacimiento), pdfStr(d.posicion),
-    pdfStr(d.institucion), pdfStr(d.division), d.pts || "-", pdfStr(d.fecha),
-    pdfStr((d.notas || "").slice(0, 120))
-  ]);
+    d.edad === null ? "-" : (d.edadAprox ? "~" : "") + d.edad,
+    d.genero === "M" ? "M" : "F", d.tier,
+    pdfStr(d.posicion), pdfStr(d.institucion), pdfStr(d.division), d.pts || "-"
+  ].concat(paisFiltrado ? [] : [pdfStr(d.pais)]).concat([
+    pdfStr(recorta(d.notas, 190))
+  ]));
 
   const tierColors = {
     "Confirmado 2026-27": [227, 247, 235],
@@ -701,15 +739,17 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     styles: { fontSize: 7.5, cellPadding: 2.5, overflow: "linebreak" },
     headStyles: { fillColor: [28, 39, 51], textColor: 255, fontStyle: "bold", fontSize: 8 },
     columnStyles: {
-      0: { fontStyle: "bold", cellWidth: 26 },
-      2: { cellWidth: 14 },
-      3: { cellWidth: 28 },
-      6: { cellWidth: 34 },
-      8: { cellWidth: 10, halign: "right" },
-      10: { cellWidth: 46 },
+      0: { fontStyle: "bold", cellWidth: 30 },
+      1: { cellWidth: 9,  halign: "right" },
+      2: { cellWidth: 8,  halign: "center" },
+      3: { cellWidth: 27 },
+      4: { cellWidth: 22 },
+      5: { cellWidth: 36 },
+      6: { cellWidth: 20 },
+      7: { cellWidth: 9,  halign: "right" },
     },
     didParseCell: (data) => {
-      if (data.section === "body" && data.column.index === 3) {
+      if (data.section === "body" && data.column.index === 3) {   // columna Nivel
         const tier = data.cell.raw;
         const bg = tierColors[tier];
         if (bg) data.cell.styles.fillColor = bg;
@@ -727,10 +767,17 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     textoFiltro("filterPais"),
     document.getElementById("search").value,
   ].filter(Boolean).join(" · ");
+  // La leyenda se adapta al país filtrado: antes hablaba de la NCAA incluso en informes de España
+  const soloUSA = document.getElementById("filterPais").value === "USA";
+  const soloESP = document.getElementById("filterPais").value === "España";
+  const dondeConf = soloUSA ? "equipo universitario de Estados Unidos"
+                  : soloESP ? "club español" : "club o universidad del exterior";
+  const dondeProsp = soloESP ? "cantera o en formación, sin ficha del primer equipo"
+                             : "prep school, cantera o exposición NCAA";
   const legend = [
-    { label: "Confirmado 2026-27", color: [26,160,90],   desc: "Plaza confirmada en equipo universitario USA 2026-27" },
-    { label: "En seguimiento",     color: [40,118,224],  desc: "Activo hasta 2025-26; situacion 2026-27 pendiente de verificar" },
-    { label: "Prospecto",          color: [184,134,11],  desc: "Sin compromiso aun; en prep school, cantera o exposicion NCAA" },
+    { label: "Confirmado 2026-27", color: [26,160,90],   desc: "Plaza confirmada en " + dondeConf + " para la 2026-27" },
+    { label: "En seguimiento",     color: [40,118,224],  desc: "Activo hasta 2025-26; situación 2026-27 pendiente de verificar" },
+    { label: "Prospecto",          color: [184,134,11],  desc: "Sin compromiso aún; en " + dondeProsp },
   ];
   let ly = doc.lastAutoTable.finalY + 8;
   doc.setFontSize(7.5);
@@ -744,8 +791,12 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     doc.text("  —  " + desc, 20 + labelW, ly+3);
     ly += 7;
   });
+  ly += 2;
+  doc.setFontSize(7); doc.setTextColor(120);
+  doc.text("Criterio: jugadoras y jugadores argentinos de 25 años o menos en activo fuera de Argentina.", 14, ly);
+  ly += 5;
+
   if (filtros) {
-    ly += 2;
     doc.setFontSize(7); doc.setTextColor(150);
     doc.text("Filtros: " + filtros, 14, ly);
   }
