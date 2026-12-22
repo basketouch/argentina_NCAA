@@ -242,6 +242,42 @@ const GROUP_MIN = 3;          // divisiones con menos de 44 jugadores se agrupan
 const OTRAS = "__otras__";     // valor especial del filtro de división
 
 // Etiqueta legible de un filtro: "Otras (5)" en vez de "__otras__"
+// ---- Nombre de los archivos que se descargan ----------------------------
+// Se construye con el VALOR de cada filtro, no con el texto del desplegable:
+// ese texto lleva el recuento entre parentesis y colaba el numero en el
+// nombre, de donde salian cosas como "arg-España-27-...", que parecia un año.
+// Sin tildes ni ñ, porque estos archivos se envian por correo y no todos los
+// sistemas los tratan igual.
+function sinTildes(t){
+  return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ñ/gi, "n");
+}
+function ambito(){
+  const pais = document.getElementById("filterPais").value;
+  if (pais === "USA")    return "usa";
+  if (pais === "España") return "espana";
+  return pais ? sinTildes(pais).toLowerCase() : "exterior";
+}
+function nombreArchivo(tipo, ext){
+  // "Confirmado 2026-27" se queda en "confirmados": si no, el nombre acaba
+  // con dos fechas seguidas y no se sabe cual es la de exportacion.
+  const tier = document.getElementById("filterTier").value
+                 .replace(/\s*\d{4}-\d{2}\s*/, "")
+                 .replace(/^Confirmado$/, "Confirmados")
+                 .replace(/^Prospecto$/, "Prospectos")
+                 .replace(/^En seguimiento$/, "Seguimiento");
+  const partes = [
+    tier,
+    document.getElementById("filterGenero").value === "M" ? "chicos"
+      : document.getElementById("filterGenero").value === "F" ? "chicas" : "",
+    document.getElementById("filterDivision").value,
+    soloDestacados ? "destacados" : "",
+    document.getElementById("search").value.trim().slice(0, 20),
+  ].filter(Boolean).map(t => sinTildes(t).toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")).filter(Boolean);
+  return ["arg", ambito(), tipo, partes.join("-") || "todos",
+          new Date().toISOString().slice(0, 10)].filter(Boolean).join("-") + "." + ext;
+}
+
 function textoFiltro(id){
   const sel = document.getElementById(id);
   return sel.value ? sel.options[sel.selectedIndex].textContent.trim() : "";
@@ -772,7 +808,7 @@ document.getElementById("exportCsv").addEventListener("click", () => {
   const blob = new Blob(["\uFEFF" + lineas.join("\r\n")], {type:"text/csv;charset=utf-8;"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `arg-ncaa-${soloDestacados ? "destacados-" : ""}${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = nombreArchivo("", "csv");
   a.click();
   URL.revokeObjectURL(a.href);
 
@@ -881,7 +917,7 @@ document.getElementById("exportPdfRend").addEventListener("click", async () => {
              doc.internal.pageSize.getHeight() - 8, { align: "right" });
   }
 
-  doc.save(`arg-ncaa-rendimiento-${new Date().toISOString().slice(0,10)}.pdf`);
+  doc.save(nombreArchivo("rendimiento", "pdf"));
   toast.textContent = "✅ Informe de rendimiento descargado";
   setTimeout(() => toast.classList.remove("show"), 2500);
   btn.disabled = false;
@@ -1075,15 +1111,6 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     doc.text("Filtros: " + filtros, 14, ly);
   }
 
-  const partesFiltro = [
-    textoFiltro("filterTier"),
-    textoFiltro("filterGenero"),
-    textoFiltro("filterDivision"),
-    textoFiltro("filterPais"),
-    soloDestacados ? "destacados" : "",
-    document.getElementById("search").value.trim().slice(0,20),
-  ].filter(Boolean).map(s => s.replace(/\s+/g,"-").replace(/[^a-zA-Z0-9\-áéíóúÁÉÍÓÚüÜñÑ]/g,""));
-  const filtroStr = partesFiltro.length ? partesFiltro.join("-") : "todos";
   // El total de páginas solo se sabe una vez compuesta la tabla
   const nPags = doc.internal.getNumberOfPages();
   const anchoPag = doc.internal.pageSize.getWidth();
@@ -1094,7 +1121,7 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     doc.text(`Pagina ${i} de ${nPags}`, anchoPag - 14, altoPag - 8, { align: "right" });
   }
 
-  doc.save(`arg-ncaa-${filtroStr}-${new Date().toISOString().slice(0,10)}.pdf`);
+  doc.save(nombreArchivo("fichas", "pdf"));
   showToast("✅ PDF descargado");
   setTimeout(hideToast, 2500);
   btn.disabled = false;
