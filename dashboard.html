@@ -694,7 +694,7 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     const paisFiltrado = !!document.getElementById("filterPais").value;
   // Si se filtra por un país, la columna repetiría el mismo valor en cada fila:
   // ese ancho se aprovecha mejor en las notas, que es lo que se corta
-  const cols = ["Nombre","Edad","Gén.","Nivel","Posición","Club / Universidad","División","PTS"]
+  const cols = ["Nombre","Edad","Gén.","Nivel","Posición","Club / Universidad","PTS/REB/AST"]
     .concat(paisFiltrado ? [] : ["País"]).concat(["Notas"]);
   const pdfStr = s => (s || "N/D").replace(/→/g, ">").replace(/[^\x00-\xFF]/g, "?");
   // Recorta sin partir palabras y remata con puntos suspensivos
@@ -705,14 +705,37 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     const esp = cortado.lastIndexOf(" ");
     return (esp > max * 0.6 ? cortado.slice(0, esp) : cortado).replace(/[\s,;.]+$/, "") + "...";
   };
-  const rows = _currentRows.map(d => [
+  // Las tres cifras juntas ocupan lo mismo que PTS a secas y dicen el triple
+  const linea = d => {
+    const v = [d.pts, d.reb, d.ast];
+    return v.some(x=>x) ? v.map(x => x || "-").join(" / ") : "-";
+  };
+
+  const fila = d => [
     pdfStr(d.nombre) + (d.lesion ? " (lesionado)" : ""),
     d.edad === null ? "-" : (d.edadAprox ? "~" : "") + d.edad,
     d.genero === "M" ? "M" : "F", d.tier,
-    pdfStr(d.posicion), pdfStr(d.institucion), pdfStr(d.division), d.pts || "-"
+    pdfStr(d.posicion), pdfStr(d.institucion), linea(d)
   ].concat(paisFiltrado ? [] : [pdfStr(d.pais)]).concat([
     pdfStr(recorta(d.notas, 190))
-  ]));
+  ]);
+
+  // Agrupado por división: un informe mezclado obliga a buscar; agrupado se lee de corrido
+  const grupos = {};
+  _currentRows.forEach(d => {
+    const k = (d.division || "").trim() || "Sin division asignada";
+    (grupos[k] = grupos[k] || []).push(d);
+  });
+  const ordenGrupos = Object.keys(grupos).sort((a,b) => grupos[b].length - grupos[a].length || a.localeCompare(b));
+
+  const rows = [];
+  const filasSeparadoras = [];            // para no pintarles el color de tier
+  ordenGrupos.forEach(div => {
+    filasSeparadoras.push(rows.length);
+    rows.push([{ content: `${pdfStr(div)}  (${grupos[div].length})`, colSpan: cols.length,
+                 styles: { fillColor: [232,237,243], textColor: [28,39,51], fontStyle: "bold", fontSize: 8, cellPadding: 2 } }]);
+    grupos[div].forEach(d => rows.push(fila(d)));
+  });
 
   const tierColors = {
     "Confirmado 2026-27": [227, 247, 235],
@@ -732,23 +755,33 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
   doc.setTextColor(107, 120, 137);
   doc.text(`${_currentRows.length} jugador(es) · Exportado el ${fechaExport} a las ${horaExport}`, 14, 20);
 
+  // Composición de un vistazo, antes de entrar en la tabla
+  // Con muchas ligas el resumen no cabe: se detallan las mayores y se agrupa la cola
+  const TOP = 6;
+  const cabeza = ordenGrupos.slice(0, TOP).map(g => `${grupos[g].length} ${g}`);
+  const cola = ordenGrupos.slice(TOP);
+  const colaN = cola.reduce((a, g) => a + grupos[g].length, 0);
+  const resumen = cabeza.join("  ·  ") + (cola.length ? `  ·  ${colaN} en otras ${cola.length} competiciones` : "");
+  doc.setFontSize(7.5); doc.setTextColor(140, 150, 162);
+  doc.text(pdfStr(resumen), 14, 24.5);
+
   doc.autoTable({
-    startY: 25,
+    startY: 29,
     head: [cols],
     body: rows,
     styles: { fontSize: 7.5, cellPadding: 2.5, overflow: "linebreak" },
     headStyles: { fillColor: [28, 39, 51], textColor: 255, fontStyle: "bold", fontSize: 8 },
     columnStyles: {
-      0: { fontStyle: "bold", cellWidth: 30 },
+      0: { fontStyle: "bold", cellWidth: 32 },
       1: { cellWidth: 9,  halign: "right" },
       2: { cellWidth: 8,  halign: "center" },
       3: { cellWidth: 27 },
-      4: { cellWidth: 22 },
-      5: { cellWidth: 36 },
-      6: { cellWidth: 20 },
-      7: { cellWidth: 9,  halign: "right" },
+      4: { cellWidth: 23 },
+      5: { cellWidth: 38 },
+      6: { cellWidth: 18, halign: "center" },
     },
     didParseCell: (data) => {
+      if (data.section === "body" && filasSeparadoras.includes(data.row.index)) return;
       if (data.section === "body" && data.column.index === 3) {   // columna Nivel
         const tier = data.cell.raw;
         const bg = tierColors[tier];
@@ -757,6 +790,16 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     },
     alternateRowStyles: { fillColor: [248, 250, 252] },
     margin: { left: 14, right: 14 },
+    // El nombre lleva enlace a la fuente, para que quien reciba el informe pueda comprobar el dato
+    didDrawCell: (data) => {
+      if (data.section !== "body" || data.column.index !== 0) return;
+      if (filasSeparadoras.includes(data.row.index)) return;
+      const d = _currentRows[data.row.index - filasSeparadoras.filter(i => i < data.row.index).length];
+      const url = d && d.fuente && d.fuente.split(" ; ")[0];
+      if (url && url.startsWith("http")) {
+        doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url });
+      }
+    },
   });
 
   // Filtros activos en footer
@@ -809,6 +852,16 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     document.getElementById("search").value.trim().slice(0,20),
   ].filter(Boolean).map(s => s.replace(/\s+/g,"-").replace(/[^a-zA-Z0-9\-áéíóúÁÉÍÓÚüÜñÑ]/g,""));
   const filtroStr = partesFiltro.length ? partesFiltro.join("-") : "todos";
+  // El total de páginas solo se sabe una vez compuesta la tabla
+  const nPags = doc.internal.getNumberOfPages();
+  const anchoPag = doc.internal.pageSize.getWidth();
+  const altoPag = doc.internal.pageSize.getHeight();
+  for (let i = 1; i <= nPags; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7); doc.setTextColor(150);
+    doc.text(`Pagina ${i} de ${nPags}`, anchoPag - 14, altoPag - 8, { align: "right" });
+  }
+
   doc.save(`arg-ncaa-${filtroStr}-${new Date().toISOString().slice(0,10)}.pdf`);
   showToast("✅ PDF descargado");
   setTimeout(hideToast, 2500);
