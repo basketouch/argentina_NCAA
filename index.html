@@ -729,10 +729,19 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
   const cols = ["Nombre","Edad","M/F","Nivel","Posición","Club / Universidad","Pts/Reb/Ast"]
     .concat(paisFiltrado ? [] : ["País"]).concat(["Notas"]);
   const pdfStr = s => (s || "N/D").replace(/→/g, ">").replace(/[^\x00-\xFF]/g, "?");
-  // Recorta sin partir palabras y remata con puntos suspensivos
+  // Recorta por frases enteras: más vale decir menos que dejar una idea a medias.
+  // Si ni la primera frase cabe, se corta por palabra como último recurso.
   const recorta = (txt, max) => {
     if(!txt) return "";
     if(txt.length <= max) return txt;
+    const frases = txt.match(/[^.!?]+[.!?]+(\s|$)/g) || [];
+    let acum = "";
+    for(const f of frases){
+      if((acum + f).trim().length > max) break;
+      acum += f;
+    }
+    acum = acum.trim();
+    if(acum.length >= max * 0.45) return acum;      // suficiente: se deja limpio, sin puntos suspensivos
     const cortado = txt.slice(0, max);
     const esp = cortado.lastIndexOf(" ");
     return (esp > max * 0.6 ? cortado.slice(0, esp) : cortado).replace(/[\s,;.]+$/, "") + "...";
@@ -749,7 +758,7 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
     d.genero === "M" ? "M" : "F", d.tier,
     pdfStr(d.posicion), pdfStr(d.institucion), linea(d)
   ].concat(paisFiltrado ? [] : [pdfStr(d.pais)]).concat([
-    pdfStr(recorta(d.notas, 190))
+    pdfStr(recorta(d.notas, 250))
   ]);
 
   // Agrupado por división: un informe mezclado obliga a buscar; agrupado se lee de corrido
