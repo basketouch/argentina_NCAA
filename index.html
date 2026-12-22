@@ -86,6 +86,7 @@
   tbody tr{border-left:3px solid transparent;transition:background .15s;}
   tbody tr:hover{background:#f2f6fb;}
   .tablewrap{margin:0 32px 40px;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:auto;max-height:560px;box-shadow:0 2px 10px rgba(30,40,60,.06);}
+  .estrella{color:#e0a800;margin-left:5px;font-size:12.5px;line-height:1;}
   .lesion-chip{display:inline-flex;align-items:center;gap:4px;background:#fbe4e4;color:#d63b3b;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:6px;vertical-align:middle;}
   td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;}
   th.num{text-align:right;}
@@ -246,6 +247,9 @@ function divisionesMinoritarias(){
   const chicas = Object.keys(c).filter(k=>c[k] < GROUP_MIN);
   return chicas.length > 1 ? new Set(chicas) : new Set();
 }
+
+const UMBRAL_ESTRELLA = 15;   // más de 15 puntos por partido, en cualquier división
+const esDestacado = d => parseFloat(d.pts) > UMBRAL_ESTRELLA;
 
 const CAMPOS_NUM = ["pts","reb","ast","partidos","edad"];
 
@@ -548,7 +552,7 @@ function render(){
   tbody.innerHTML = rows.map((d,i)=>{
     const meta = TIER_META[d.tier] || {c:"var(--muted)",bg:"#eaedf1"};
     return `<tr style="border-left-color:${meta.c};cursor:pointer" data-idx="${i}" title="Ver detalle">
-      <td class="name">${d.nombre}${d.lesion ? `<span class="lesion-chip" title="${d.lesion}">✚ Lesión</span>` : ''}</td>
+      <td class="name">${d.nombre}${esDestacado(d) ? `<span class="estrella" title="Más de ${UMBRAL_ESTRELLA} puntos por partido">★</span>` : ''}${d.lesion ? `<span class="lesion-chip" title="${d.lesion}">✚ Lesión</span>` : ''}</td>
       <td>${d.genero}</td>
       <td><span class="tag" style="color:${meta.c};background:${meta.bg}">${d.tier}</span></td>
       <td class="num"${d.edad!==null && d.edad>=25 ? ' style="color:var(--t2)" title="Cerca del límite de 25"' : ''}>${d.edad===null ? "—" : (d.edadAprox?"~":"")+d.edad}</td>
@@ -613,7 +617,8 @@ let _currentRows = [];
 function openModal(d){
   const meta = TIER_META[d.tier] || {c:"var(--muted)",bg:"#eaedf1"};
   document.getElementById("modalTierBar").style.background = meta.c;
-  document.getElementById("modalName").textContent = d.nombre;
+  document.getElementById("modalName").innerHTML = d.nombre +
+    (esDestacado(d) ? ` <span class="estrella" title="Más de ${UMBRAL_ESTRELLA} puntos por partido">★</span>` : "");
   const tag = document.getElementById("modalTag");
   tag.textContent = d.tier;
   tag.style.color = meta.c;
@@ -753,7 +758,7 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
   };
 
   const fila = d => [
-    pdfStr(d.nombre) + (d.lesion ? " (lesionado)" : ""),
+    (esDestacado(d) ? "* " : "") + pdfStr(d.nombre) + (d.lesion ? " (lesionado)" : ""),
     d.edad === null ? "-" : (d.edadAprox ? "~" : "") + d.edad,
     d.genero === "M" ? "M" : "F", d.tier,
     pdfStr(d.posicion), pdfStr(d.institucion), linea(d)
@@ -877,8 +882,14 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
   });
   ly += 2;
   doc.setFontSize(7); doc.setTextColor(120);
-  doc.text("Criterio: jugadoras y jugadores argentinos de 25 años o menos en activo fuera de Argentina.", 14, ly);
-  ly += 5;
+  doc.text("Criterio: jugadoras y jugadores argentinos de 25 anos o menos en activo fuera de Argentina.", 14, ly);
+  ly += 4;
+  const nDestacados = _currentRows.filter(esDestacado).length;
+  if (nDestacados) {
+    doc.text(`(*) Mas de ${UMBRAL_ESTRELLA} puntos por partido: ${nDestacados} en este informe.`, 14, ly);
+    ly += 4;
+  }
+  ly += 1;
 
   if (filtros) {
     doc.setFontSize(7); doc.setTextColor(150);
