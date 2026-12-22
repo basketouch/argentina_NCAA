@@ -31,7 +31,7 @@ Las tres fuentes:
 
   acb      Ficha de jugador de acb.com. La ref es el id.
 """
-import json, re, subprocess, sys, tempfile, unicodedata, urllib.request
+import json, re, subprocess, sys, tempfile, time, unicodedata, urllib.request, urllib.error
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -41,10 +41,19 @@ UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 
 
-def baja(url, binario=False):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read() if binario else r.read().decode("utf-8", "ignore")
+def baja(url, binario=False, intentos=3):
+    """Reintenta ante cortes puntuales, que los hay al encadenar descargas."""
+    for n in range(intentos):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read() if binario else r.read().decode("utf-8", "ignore")
+        except urllib.error.HTTPError:
+            raise                      # 403 y 404 no se arreglan reintentando
+        except Exception:
+            if n == intentos - 1:
+                raise
+            time.sleep(1.5 * (n + 1))
 
 
 def sin_tildes(t):
