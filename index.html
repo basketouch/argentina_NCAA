@@ -227,7 +227,7 @@
       <th data-k="posicion">Posición</th>
       <th data-k="institucion">Club / Universidad</th>
       <th data-k="division">División</th>
-      <th data-k="pts" class="num" title="Puntos por partido en 2026-27">PTS</th>
+      <th data-k="pts" class="num" id="thPts">PTS</th>
       <th data-k="fecha">Fecha confirmación</th>
       <th>Fuente</th>
       <th>Notas</th>
@@ -257,6 +257,14 @@ function divisionesMinoritarias(){
 // Destaca quien sobresale en cualquiera de las tres facetas, no solo anotando:
 // un base que reparte 7 asistencias aporta tanto como un anotador de 15 puntos.
 // Los umbrales difieren por género porque las medias no son comparables.
+// La temporada se deduce de la fecha, igual que en update_stats.py: de agosto
+// en adelante cuenta la que empieza. Así los rótulos no envejecen solos.
+const ANIO_INI = (() => { const h = new Date(); return h.getMonth() + 1 >= 8 ? h.getFullYear() : h.getFullYear() - 1; })();
+const TEMP      = `${ANIO_INI}-${String(ANIO_INI + 1).slice(-2)}`;
+const TEMP_ANT  = `${ANIO_INI - 1}-${String(ANIO_INI).slice(-2)}`;
+const TEMP_CORTA     = `${String(ANIO_INI).slice(-2)}-${String(ANIO_INI + 1).slice(-2)}`;
+const TEMP_ANT_CORTA = `${String(ANIO_INI - 1).slice(-2)}-${String(ANIO_INI).slice(-2)}`;
+
 const UMBRALES = {
   pts: { M: 15, F: 12,  etiqueta: "anotación"   },
   reb: { M: 7,  F: 6,   etiqueta: "rebotes"     },
@@ -476,7 +484,7 @@ function renderStats(rows){
   const les = rows.filter(r=>r.lesion && r.lesion.trim()).length;
   document.getElementById("stats").innerHTML = `
     <div class="stat"><div class="num">${total}</div><div class="lbl">Total filtrado</div></div>
-    <div class="stat"><div class="num" style="color:var(--t1)">${t1}</div><div class="lbl">Confirmados 2026-27</div></div>
+    <div class="stat"><div class="num" style="color:var(--t1)">${t1}</div><div class="lbl">Confirmados ${TEMP}</div></div>
     <div class="stat"><div class="num">${masc}</div><div class="lbl">Masculino</div></div>
     <div class="stat"><div class="num">${fem}</div><div class="lbl">Femenino</div></div>
     <div class="stat"><div class="num" style="color:${les?"var(--t5)":"var(--muted)"}">${les}</div><div class="lbl">Lesionados</div></div>
@@ -681,7 +689,7 @@ function openModal(d){
   const st = [["PTS", d.pts], ["REB", d.reb], ["AST", d.ast], ["PJ", d.partidos]].filter(x=>x[1]);
   if(st.length) html += `
     <div class="modal-stats">${st.map(([k,v])=>`<div><span class="v">${v}</span><span class="k">${k}</span></div>`).join("")}
-      <div style="margin-left:auto;align-self:center"><span class="k">Temporada 2026-27</span></div>
+      <div style="margin-left:auto;align-self:center"><span class="k">Temporada ${TEMP}</span></div>
     </div>`;
 
   // Comparación con la temporada pasada. La liga va al lado porque sin ella
@@ -701,7 +709,7 @@ function openModal(d){
       <div><span class="v" style="font-size:14px">${d.reb_ant || "—"}</span><span class="k">REB ${dif(d.reb, d.reb_ant)}</span></div>
       <div><span class="v" style="font-size:14px">${d.ast_ant || "—"}</span><span class="k">AST ${dif(d.ast, d.ast_ant)}</span></div>
       <div style="margin-left:auto;align-self:center;text-align:right">
-        <span class="k">2025-26 · ${d.equipo_ant || "—"}</span>
+        <span class="k">${TEMP_ANT} · ${d.equipo_ant || "—"}</span>
         <span class="k" style="color:${mismaLiga ? "var(--muted)" : "var(--t2)"}">${d.liga_ant || ""}${mismaLiga ? "" : " · otra categoría"}</span>
       </div>
     </div>`;
@@ -740,6 +748,12 @@ document.getElementById("modalOverlay").addEventListener("click", e=>{
   if(e.target === document.getElementById("modalOverlay")) closeModal();
 });
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); });
+
+// Rótulos que dependen de la temporada
+document.getElementById("thPts").title = `Puntos por partido en ${TEMP}`;
+document.querySelectorAll(".tierlegend span").forEach(e => {
+  if (e.textContent.includes("Confirmado")) e.lastChild.textContent = "Confirmado " + TEMP;
+});
 
 render();
 loadFromSheet();
@@ -789,7 +803,7 @@ document.getElementById("exportPdfRend").addEventListener("click", async () => {
                             .sort((a, b) => parseFloat(b.pts) - parseFloat(a.pts));
 
   const cols = ["Nombre", "Edad", "M/F", "Club / Universidad", "Division",
-                "26-27 P/R/A", "25-26 P/R/A", "Dif. PTS", "Equipo y liga 2025-26"];
+                `${TEMP_CORTA} P/R/A`, `${TEMP_ANT_CORTA} P/R/A`, "Dif. PTS", `Equipo y liga ${TEMP_ANT}`];
 
   const cuerpo = filas.map(d => {
     const dif = (d.pts && d.pts_ant)
@@ -1027,7 +1041,7 @@ document.getElementById("exportPdf").addEventListener("click", async () => {
                              : "prep school, cantera o exposición NCAA";
   const legend = [
     { label: "Confirmado 2026-27", color: [26,160,90],   desc: "Plaza confirmada en " + dondeConf + " para la 2026-27" },
-    { label: "En seguimiento",     color: [40,118,224],  desc: "Activo hasta 2025-26; situación 2026-27 pendiente de verificar" },
+    { label: "En seguimiento",     color: [40,118,224],  desc: `Activo hasta ${TEMP_ANT}; situación ${TEMP} pendiente de verificar` },
     { label: "Prospecto",          color: [184,134,11],  desc: "Sin compromiso aún; en " + dondeProsp },
   ];
   let ly = doc.lastAutoTable.finalY + 8;

@@ -11,6 +11,11 @@ Uso:
     python3 update_stats.py            # muestra los cambios, NO escribe
     python3 update_stats.py --escribir # aplica los cambios
     python3 update_stats.py --solo "Dylan"   # filtra por nombre
+    python3 update_stats.py --temporada 2027 # fuerza otra temporada
+
+La temporada se deduce de la fecha: de agosto en adelante cuenta como la
+que empieza, antes como la que termina. Así en marzo de 2027 sigue
+consultando la 2026-27, que es la que se está jugando.
 
 Después de escribir hay que ejecutar sync.py para que la web se entere.
 
@@ -35,8 +40,23 @@ import csv, datetime, json, re, subprocess, sys, tempfile, time, unicodedata, ur
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
-TEMPORADA   = "2026"   # año de inicio, el que usan los PDF de Sidearm
-ANIO_CIERRE = "2027"   # año de cierre, el que usa ESPN para 2026-27
+
+
+def temporada_en_curso(hoy=None):
+    """Año de inicio de la temporada que se está jugando.
+
+    Las ligas van de otoño a primavera, así que el año natural no sirve: en
+    marzo de 2027 seguimos en la temporada 2026-27. El corte está en agosto,
+    cuando se publican los rosters nuevos y las fuentes empiezan a servir la
+    temporada siguiente.
+    """
+    hoy = hoy or datetime.date.today()
+    return hoy.year if hoy.month >= 8 else hoy.year - 1
+
+
+# Se calculan al arrancar y pueden forzarse con --temporada
+TEMPORADA   = str(temporada_en_curso())        # año de inicio, el de los PDF de Sidearm
+ANIO_CIERRE = str(int(TEMPORADA) + 1)          # año de cierre, el que usa ESPN
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 
@@ -243,7 +263,14 @@ FUENTES = {"sidearm": de_sidearm, "espn": de_espn, "feb": de_feb}
 
 
 def main():
+    global TEMPORADA, ANIO_CIERRE
     escribir = "--escribir" in sys.argv
+
+    # Por si hace falta consultar otra temporada, propia o pasada
+    if "--temporada" in sys.argv:
+        TEMPORADA = sys.argv[sys.argv.index("--temporada") + 1]
+        ANIO_CIERRE = str(int(TEMPORADA) + 1)
+
     solo = None
     if "--solo" in sys.argv:
         solo = sys.argv[sys.argv.index("--solo") + 1].lower()
@@ -281,7 +308,11 @@ def main():
                 if escribir:
                     p[campo] = texto
 
-    print(f"\n{'APLICADOS' if escribir else 'EN PRUEBA (no se ha escrito nada)'}\n")
+    # Que conste siempre: si el año se calculara mal, los datos saldrían de
+    # otra temporada sin que nada lo advirtiera
+    print(f"\nTemporada {TEMPORADA}-{ANIO_CIERRE[-2:]}"
+          f"{'  (forzada)' if '--temporada' in sys.argv else ''}")
+    print(f"{'APLICADOS' if escribir else 'EN PRUEBA (no se ha escrito nada)'}\n")
     if cambios:
         for n, c, viejo, nuevo in cambios:
             print(f"  {n:24} {c:9} {viejo:>7} -> {nuevo}")
