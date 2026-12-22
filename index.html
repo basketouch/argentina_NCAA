@@ -789,7 +789,7 @@ document.getElementById("exportPdfRend").addEventListener("click", async () => {
                             .sort((a, b) => parseFloat(b.pts) - parseFloat(a.pts));
 
   const cols = ["Nombre", "Edad", "M/F", "Club / Universidad", "Division",
-                "2026-27", "2025-26", "Dif.", "Equipo y liga 2025-26"];
+                "26-27 P/R/A", "25-26 P/R/A", "Dif. PTS", "Equipo y liga 2025-26"];
 
   const cuerpo = filas.map(d => {
     const dif = (d.pts && d.pts_ant)
@@ -817,7 +817,7 @@ document.getElementById("exportPdfRend").addEventListener("click", async () => {
   doc.text(`${filas.length} jugadores con estadisticas · Balance a `
     + `${ahora.toLocaleDateString("es-AR", {day:"2-digit",month:"2-digit",year:"numeric"})}`, 14, 20);
   doc.setFontSize(7.5); doc.setTextColor(140, 150, 162);
-  doc.text("Cada bloque muestra puntos / rebotes / asistencias por partido. La diferencia es de anotacion.", 14, 24.5);
+  doc.text("P/R/A = puntos / rebotes / asistencias por partido. La ultima columna compara solo la anotacion.", 14, 24.5);
 
   doc.autoTable({
     startY: 29,
@@ -832,7 +832,7 @@ document.getElementById("exportPdfRend").addEventListener("click", async () => {
       4: { cellWidth: 24 },
       5: { cellWidth: 27, halign: "center", fontStyle: "bold" },
       6: { cellWidth: 27, halign: "center" },
-      7: { cellWidth: 14, halign: "center", fontStyle: "bold" },
+      7: { cellWidth: 17, halign: "center", fontStyle: "bold" },
     },
     didParseCell: (data) => {
       if (data.section !== "body") return;
